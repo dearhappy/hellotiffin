@@ -247,5 +247,10 @@ window.CustomerPanel = (function () {
     } catch (err) { box.innerHTML = `<div class="card text-danger">${Utils.esc(err.message)}</div>`; }
   }
 
-  return { renderOrderPage, renderTrackPage, setMeal, updQty, setFulfill, placeOrder, lookupOrder };
+  async function downloadTrackedReceipt() {
+    if (!state.trackedOrder) { Utils.toast('Please look up your order first.', 'warning'); return; }
+    await Utils.generateReceiptModal(state.trackedOrder, window.AppState.branding || {});
+  }
+
+  return { renderOrderPage, renderTrackPage, setMeal, updQty, setFulfill, placeOrder, lookupOrder, downloadTrackedReceipt };
 })();
