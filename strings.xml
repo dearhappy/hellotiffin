@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Home Lunch Service</string>
-    <string name="web_app_url">https://dearhappy.github.io/TIFFIN/</string>
+    <string name="web_app_url">https://dearhappy.github.io/hellotiffin/</string>
     <string name="offline_title">No Internet Connection</string>
     <string name="offline_message">Please check your Wi-Fi or mobile data connection and try again.</string>
     <string name="retry">Retry</string>
