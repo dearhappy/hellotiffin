@@ -12,18 +12,25 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Organize project structure if uploaded flat
+      - name: Organize Android project structure
         run: |
-          if [ -f "MainActivity.java" ] && [ ! -d "app/src/main/java/com/tiffinbusiness/app" ]; then
-            mkdir -p app/src/main/java/com/tiffinbusiness/app
-            mkdir -p app/src/main/res/layout app/src/main/res/values app/src/main/res/drawable
-            mv MainActivity.java SplashActivity.java app/src/main/java/com/tiffinbusiness/app/ 2>/dev/null || true
-            mv AndroidManifest.xml app/src/main/ 2>/dev/null || true
-            mv activity_main.xml activity_splash.xml app/src/main/res/layout/ 2>/dev/null || true
-            mv colors.xml strings.xml themes.xml app/src/main/res/values/ 2>/dev/null || true
-            mv ic_launcher_foreground.xml splash_bg.xml app/src/main/res/drawable/ 2>/dev/null || true
-            if [ -f "build.gradle" ] && ! grep -q "com.android.application" build.gradle; then
-              echo "Root build.gradle detected"
+          mkdir -p app/src/main/java/com/tiffinbusiness/app
+          mkdir -p app/src/main/res/layout app/src/main/res/values app/src/main/res/drawable
+
+          mv -f MainActivity.java SplashActivity.java app/src/main/java/com/tiffinbusiness/app/ 2>/dev/null || true
+          mv -f AndroidManifest.xml app/src/main/ 2>/dev/null || true
+          mv -f activity_main.xml activity_splash.xml app/src/main/res/layout/ 2>/dev/null || true
+          mv -f colors.xml strings.xml themes.xml app/src/main/res/values/ 2>/dev/null || true
+          mv -f ic_launcher_foreground.xml splash_bg.xml app/src/main/res/drawable/ 2>/dev/null || true
+          mv -f proguard-rules.pro app/ 2>/dev/null || true
+
+          # Put the app-level gradle file (with dependencies) into app/build.gradle
+          if [ -f "build (1).gradle" ]; then
+            if grep -q "dependencies" "build (1).gradle"; then
+              mv -f "build (1).gradle" app/build.gradle
+            else
+              mv -f build.gradle app/build.gradle
+              mv -f "build (1).gradle" build.gradle
             fi
           fi
 
