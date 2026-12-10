@@ -435,9 +435,14 @@ window.ManagerPanel = (function () {
 
   /* -------------------- 5. BRANDING & QR -------------------- */
 
+  function getOrderUrl() {
+    const b = window.AppState.branding || {};
+    return (b.public_order_url || (window.APP_CONFIG && window.APP_CONFIG.PUBLIC_ORDER_URL) || (window.location.origin + window.location.pathname + '#/order')).trim();
+  }
+
   function renderBrandingTab(el) {
     const b = window.AppState.branding || {};
-    const orderUrl = window.location.origin + window.location.pathname + '#/order';
+    const orderUrl = getOrderUrl();
     el.innerHTML = `
       <div class="grid-2">
         <form class="card" onsubmit="ManagerPanel.saveBranding(event)">
@@ -447,8 +452,9 @@ window.ManagerPanel = (function () {
           <div class="form-group"><label class="form-label">Phone Number</label><input type="text" id="b-contact_number" class="form-control" value="${Utils.esc(b.contact_number)}" /></div>
           <div class="form-group"><label class="form-label">Address</label><input type="text" id="b-business_address" class="form-control" value="${Utils.esc(b.business_address)}" /></div>
           <div class="form-group"><label class="form-label">Opening Hours</label><input type="text" id="b-opening_hours" class="form-control" value="${Utils.esc(b.opening_hours)}" /></div>
+          <div class="form-group"><label class="form-label">Customer Ordering URL (for QR)</label><input type="text" id="b-public_order_url" class="form-control" value="${Utils.esc(orderUrl)}" oninput="ManagerPanel.renderQRCode(this.value)" /></div>
           <div class="grid-2">
-            <div class="form-group"><label class="form-label">Delivery Charge</label><input type="number" id="b-delivery_charge" class="form-control" value="${Utils.esc(b.delivery_charge || 20)}" /></div>
+            <div class="form-group"><label class="form-label">Delivery Charge</label><input type="number" id="b-delivery_charge" class="form-control" value="${Utils.esc(b.delivery_charge || 0)}" /></div>
             <div class="form-group"><label class="form-label">UPI ID</label><input type="text" id="b-upi_id" class="form-control" value="${Utils.esc(b.upi_id)}" /></div>
             <div class="form-group"><label class="form-label">Primary Color</label><input type="color" id="b-primary_color" class="form-control" style="height:40px;" value="${Utils.esc(b.primary_color || '#D95D39')}" /></div>
             <div class="form-group"><label class="form-label">Secondary Color</label><input type="color" id="b-secondary_color" class="form-control" style="height:40px;" value="${Utils.esc(b.secondary_color || '#1E293B')}" /></div>
@@ -463,22 +469,32 @@ window.ManagerPanel = (function () {
 
         <div class="card text-center">
           <div class="card-header"><div class="card-title">Customer QR Ordering Code</div></div>
-          <p class="text-muted mb-12" style="font-size:12px;">${Utils.esc(orderUrl)}</p>
-          <div id="simple-qr-box" style="display:inline-block;padding:14px;background:#FFF;border:1px solid var(--border);border-radius:12px;"></div>
+          <p class="text-muted mb-12" id="qr-url-label" style="font-size:12px;word-break:break-all;">${Utils.esc(orderUrl)}</p>
+          <div id="simple-qr-box" style="display:inline-block;padding:16px;background:#FFF;border:1px solid var(--border);border-radius:12px;"></div>
           <div class="mt-16 flex-center gap-8">
-            <button class="btn btn-outline btn-sm" onclick="navigator.clipboard?.writeText('${Utils.esc(orderUrl)}').then(()=>Utils.toast('Link copied!','success'))">📋 Copy Link</button>
+            <button class="btn btn-outline btn-sm" onclick="ManagerPanel.copyOrderLink()">📋 Copy Link</button>
             <button class="btn btn-primary btn-sm" onclick="ManagerPanel.downloadQR()">⬇ Download QR</button>
           </div>
         </div>
       </div>
     `;
-    setTimeout(() => {
-      const box = document.getElementById('simple-qr-box');
-      if (box && window.QRCode) {
-        box.innerHTML = '';
-        new QRCode(box, { text: orderUrl, width: 200, height: 200 });
-      }
-    }, 100);
+    setTimeout(() => renderQRCode(orderUrl), 80);
+  }
+
+  function renderQRCode(url) {
+    const cleanUrl = String(url || '').trim() || getOrderUrl();
+    const lbl = document.getElementById('qr-url-label');
+    if (lbl) lbl.textContent = cleanUrl;
+    const box = document.getElementById('simple-qr-box');
+    if (box && window.QRCode) {
+      box.innerHTML = '';
+      new QRCode(box, { text: cleanUrl, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.H });
+    }
+  }
+
+  function copyOrderLink() {
+    const url = (document.getElementById('b-public_order_url')?.value || getOrderUrl()).trim();
+    navigator.clipboard?.writeText(url).then(() => Utils.toast('Link copied!', 'success'));
   }
 
   async function uploadLogo(inp) {
@@ -490,21 +506,74 @@ window.ManagerPanel = (function () {
 
   async function saveBranding(e) {
     e.preventDefault();
-    const keys = ['business_name', 'business_tagline', 'contact_number', 'business_address', 'opening_hours', 'delivery_charge', 'upi_id', 'primary_color', 'secondary_color', 'business_logo_url', 'invoice_footer'];
+    const keys = ['business_name', 'business_tagline', 'contact_number', 'business_address', 'opening_hours', 'public_order_url', 'delivery_charge', 'upi_id', 'primary_color', 'secondary_color', 'business_logo_url', 'invoice_footer'];
     const branding = {};
     keys.forEach((k) => { const el = document.getElementById('b-' + k); if (el) branding[k] = el.value; });
     try {
       const res = await API.call('mgrSaveBranding', { branding });
       window.AppState.branding = res.branding;
       App.applyBranding(res.branding);
+      renderQRCode(res.branding.public_order_url);
       Utils.toast('Branding saved!', 'success');
     } catch (err) { Utils.toast(err.message, 'error'); }
   }
 
   function downloadQR() {
-    const c = document.querySelector('#simple-qr-box canvas');
-    if (!c) return;
-    c.toBlob((blob) => { if (blob) Utils.downloadBlob(blob, 'Customer_QR_Code.png', 'image/png'); }, 'image/png');
+    const qrCanvas = document.querySelector('#simple-qr-box canvas');
+    const qrImg = document.querySelector('#simple-qr-box img');
+    const source = qrCanvas || qrImg;
+    if (!source) { Utils.toast('QR code is still loading.', 'warning'); return; }
+
+    const b = window.AppState.branding || {};
+    const orderUrl = (document.getElementById('b-public_order_url')?.value || getOrderUrl()).trim();
+    const W = 540, H = 660;
+    const out = document.createElement('canvas');
+    out.width = W; out.height = H;
+    const ctx = out.getContext('2d');
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = b.primary_color || '#D95D39';
+    ctx.fillRect(0, 0, W, 14);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0F172A';
+    ctx.font = 'bold 26px Inter, Arial, sans-serif';
+    ctx.fillText((b.business_name || 'HOME LUNCH SERVICE').toUpperCase(), W / 2, 64);
+
+    ctx.fillStyle = '#475569';
+    ctx.font = 'bold 16px Inter, Arial, sans-serif';
+    ctx.fillText('SCAN TO ORDER ONLINE', W / 2, 98);
+
+    const qrSize = 360;
+    ctx.drawImage(source, (W - qrSize) / 2, 126, qrSize, qrSize);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = '14px Inter, Arial, sans-serif';
+    ctx.fillText(orderUrl, W / 2, 526);
+    if (b.contact_number) {
+      ctx.fillStyle = b.primary_color || '#D95D39';
+      ctx.font = 'bold 18px Inter, Arial, sans-serif';
+      ctx.fillText('Order / Call: ' + b.contact_number, W / 2, 566);
+    }
+
+    const filename = 'Customer_QR_Code.png';
+    const dataUrl = out.toDataURL('image/png');
+    if (window.AndroidBridge && typeof window.AndroidBridge.saveBase64File === 'function') {
+      window.AndroidBridge.saveBase64File(dataUrl.split(',')[1], filename, 'image/png');
+    } else {
+      out.toBlob((blob) => { if (blob) Utils.downloadBlob(blob, filename, 'image/png'); }, 'image/png');
+    }
+
+    Utils.openModal('Customer QR Code', `
+      <div class="text-center">
+        <p class="text-muted mb-12" style="font-size:12px;">Saved! You can also press &amp; hold the QR image below.</p>
+        <img src="${dataUrl}" style="max-width:300px;width:100%;border:1px solid var(--border);border-radius:8px;" />
+      </div>
+    `, `
+      <button class="btn btn-outline" onclick="Utils.closeModal()">← Back</button>
+      <a class="btn btn-primary" href="${dataUrl}" download="${filename}">⬇ Save Again</a>
+    `);
   }
 
   return {
@@ -513,6 +582,6 @@ window.ManagerPanel = (function () {
     addExpense, delExpense,
     setPnLMode, applyPnL, downloadPnLReport,
     openMenuModal, saveMenu, delMenu,
-    uploadLogo, saveBranding, downloadQR
+    renderQRCode, copyOrderLink, uploadLogo, saveBranding, downloadQR
   };
 })();

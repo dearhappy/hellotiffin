@@ -241,7 +241,7 @@ window.CustomerPanel = (function () {
           <div class="flex-between fw-700 mt-12" style="border-top:1px solid var(--border);padding-top:8px;">
             <span>Total (${Utils.esc(o.payment_method)})</span><span style="color:var(--primary);">${Utils.currency(o.grand_total)}</span>
           </div>
-          ${isDelivered ? `<div class="mt-16"><button class="btn btn-primary btn-block" onclick="CustomerPanel.downloadTrackedReceipt()">⬇ Download Receipt</button></div>` : ''}
+          ${isDelivered ? `<div class="mt-16"><button class="btn btn-primary btn-block" onclick="CustomerPanel.downloadTrackedReceipt()">⬇ Download Receipt</button></div>` : `<div class="text-muted mt-12" style="font-size:12px;">Receipt download will appear here once your order is marked Delivered.</div>`}
         </div>
       `;
     } catch (err) { box.innerHTML = `<div class="card text-danger">${Utils.esc(err.message)}</div>`; }
